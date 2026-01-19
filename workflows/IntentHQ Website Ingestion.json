@@ -1,0 +1,554 @@
+{
+  "name": "IntentHQ Website Ingestion",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        272
+      ],
+      "id": "34c5384d-493a-4944-b99b-5f7477df3fcc",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        672,
+        272
+      ],
+      "id": "4e4e96bb-8bc1-454d-8851-178d420dab8a",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "url": "https://www.intenthq.com/page-sitemap.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        224,
+        272
+      ],
+      "id": "f94b1ce3-b225-48dc-b8c7-41a164dd8e58",
+      "name": "Get Sitemap"
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = ($input.first().json.data) || '';\n\nif (typeof raw !== 'string' || raw.trim().length === 0) {\n  throw new Error('No sitemap content found. Check HTTP Request response field (body/data).');\n}\n\nconst text = raw.trim();\n\n// If we accidentally fetched HTML, fail loudly with a helpful message\nif (text.startsWith('<!DOCTYPE html') || text.includes('<html')) {\n  throw new Error(\n    'Fetched HTML, not XML sitemap. Point HTTP Request to a sitemap endpoint like https://intenthq.com/page-sitemap.xml (or sitemap_index.xml).'\n  );\n}\n\n// Helper to extract first occurrence of <tag>...</tag> inside a block\nfunction firstTag(tag, block) {\n  const m = block.match(new RegExp(`<${tag}>([\\\\s\\\\S]*?)<\\\\/${tag}>`, 'i'));\n  return m ? m[1].trim() : null;\n}\n\nconst items = [];\n\nconst isIndex = /<sitemapindex[\\s>]/i.test(text);\n\nif (isIndex) {\n  const blocks = text.match(/<sitemap>([\\s\\S]*?)<\\/sitemap>/gi) || [];\n  for (const b of blocks) {\n    const loc = firstTag('loc', b);\n    const lastmod = firstTag('lastmod', b);\n    if (loc) items.push({ json: { url: loc, lastmod, source: 'sitemap_index' } });\n  }\n} else {\n  const blocks = text.match(/<url>([\\s\\S]*?)<\\/url>/gi) || [];\n  for (const b of blocks) {\n    const loc = firstTag('loc', b);\n    const lastmod = firstTag('lastmod', b);\n    if (loc) items.push({ json: { url: loc, lastmod, source: 'sitemap' } });\n  }\n}\n\nreturn items;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        272
+      ],
+      "id": "d80fc009-7ed0-44f1-9912-a483a205c5bc",
+      "name": "Parse Sitemap"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        896,
+        0
+      ],
+      "id": "fc0c51a2-01cf-4f53-a6a4-a0d139b61c73",
+      "name": "Fetch Page HTML",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = $input.first().json.data;\n\n// Remove scripts & styles\nlet text = html\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, '');\n\n// Remove all HTML tags\ntext = text.replace(/<[^>]+>/g, ' ');\n\n// Decode common HTML entities\ntext = text\n  .replace(/&nbsp;/g, ' ')\n  .replace(/&amp;/g, '&')\n  .replace(/&quot;/g, '\"')\n  .replace(/&#8211;/g, \"'\")\n  .replace(/&#8230;/g, \"'\")\n  .replace(/&#8217;/g, \"'\");\n\n// Collapse whitespace\ntext = text.replace(/\\s+/g, ' ').trim();\n\nreturn [{\n  json: {\n    url: $('Loop Over Items').first().json.url,\n    text\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        0
+      ],
+      "id": "5a287456-25b6-4993-ad78-5c3a6b630800",
+      "name": "Extract Clean Text"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the input data (Text + Metadata from the previous LLM node)\nconst inputItem = $input.first().json;\n\nconst url = inputItem.url;\nconst text = (inputItem.text || '').trim();\n\n// Capture the metadata fields we just generated\nconst summary = inputItem.summary;\nconst topics = inputItem.topics;\nconst page_type = inputItem.page_type;\nconst entities = inputItem.entities;\nconst audience = inputItem.audience;\n\nif (!text) return [];\n\n// --- CHUNKING CONFIGURATION ---\nconst CHUNK_WORDS = 220;\nconst OVERLAP_WORDS = 40;\nconst MAX_CHUNKS_PER_PAGE = 60;\n\nconst words = text.split(/\\s+/).filter(Boolean);\nconst out = [];\nlet start = 0;\n\nfor (let chunkIndex = 0; chunkIndex < MAX_CHUNKS_PER_PAGE; chunkIndex++) {\n  const end = Math.min(start + CHUNK_WORDS, words.length);\n  const chunkText = words.slice(start, end).join(' ').trim();\n\n  if (!chunkText) break;\n\n  // 2. Push the chunk WITH the metadata\n  out.push({\n    json: {\n      url: url,\n      chunk_index: chunkIndex,\n      chunk_text: chunkText,\n      summary: summary,\n      topics: topics,\n      page_type: page_type,\n      entities: entities,\n      audience: audience\n    }\n  });\n\n  if (end >= words.length) break;\n\n  start = Math.max(0, end - OVERLAP_WORDS);\n}\n\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        0
+      ],
+      "id": "c54a6098-1074-4012-85d9-3ec42315d503",
+      "name": "Chunk Text"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "=You are an expert content analyser for a RAG (Retrieval Augmented Generation) system.\nYour goal is to extract high-level metadata that will help an AI understand the context of this page.\n\nRETURN ONLY VALID JSON. Do not include markdown formatting (like ```json).\n\nGiven Page Data:\nURL: {{ $json.url }}\nFull Page Text:\n{{ $json.text }}\n\nOutput this JSON schema exactly:\n{\n  \"summary\": \"A concise 2-sentence summary of what this entire page is about (e.g., 'This page explains Intent HQ's Edge AI technology and its privacy benefits.')\",\n  \"page_type\": \"One of: homepage | platform | use_case | case_study | blog | corporate | other\",\n  \"audience\": \"The primary target audience for this content (e.g., 'CTOs', 'Marketing Directors', 'Data Scientists', or 'General')\",\n  \"topics\": [\"Array of 3-5 high-level thematic tags, e.g., 'Churn Reduction', 'Edge AI', 'Privacy'\"],\n  \"entities\": [\"Array of key product names, partner companies, or specific technologies mentioned\"]\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        1568,
+        0
+      ],
+      "id": "ff1ac62e-eab2-436a-97cb-f662513edff9",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "u39UvQVv9x45ltwX",
+          "name": "OpenAI Paid"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the raw LLM output string\nconst item = $input.first().json;\nconst raw = item.content ? item.content[0].text : (item.output ? item.output[0].content[0].text : null);\n\nif (!raw) {\n  throw new Error('Missing LLM output. Check the Input JSON structure in the left panel.');\n}\n\n// 2. Parse the JSON\nlet parsed;\ntry {\n  const cleanJson = raw.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n  parsed = JSON.parse(cleanJson);\n} catch (e) {\n  throw new Error('LLM output is not valid JSON. Raw: ' + raw);\n}\n\n// 3. Get the Original Page Data (The \"Context\")\nconst originalData = $('Extract Clean Text').first().json;\n\nreturn [{\n  json: {\n  \n    url: originalData.url,\n    text: originalData.text, // The full page text\n\n    // The new metadata tags from the LLM\n    summary: parsed.summary,\n    topics: parsed.topics || [],\n    page_type: parsed.page_type || 'other',\n    entities: parsed.entities || [],\n    audience: parsed.audience || 'General' \n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ],
+      "id": "449595d5-f7e3-45cb-b20e-8114449ab775",
+      "name": "Parse LLM JSON"
+    },
+    {
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\n\nconst url = $input.first().json.url;\nconst chunkIndex = $input.first().json.chunk_index;\n\nconst id = crypto\n  .createHash('sha1')\n  .update(`${url}::${chunkIndex}`)\n  .digest('hex');\n\nreturn [{ json: { ...$input.first().json, chunk_id: id } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2368,
+        0
+      ],
+      "id": "9cf9171c-5be4-426b-95f4-32700ebd7592",
+      "name": "Create Chunk ID"
+    },
+    {
+      "parameters": {
+        "options": {
+          "dimensions": 1536,
+          "stripNewLines": true
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2608,
+        400
+      ],
+      "id": "1b3b6489-8111-4b4d-a6fb-668e7631bb3a",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "u39UvQVv9x45ltwX",
+          "name": "OpenAI Paid"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "intenthq",
+          "mode": "list",
+          "cachedResultName": "intenthq"
+        },
+        "options": {
+          "pineconeNamespace": "intenthq"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        2592,
+        176
+      ],
+      "id": "c064f573-c1d6-4296-ae1e-b085f08189a6",
+      "name": "Pinecone Vector Store1",
+      "credentials": {
+        "pineconeApi": {
+          "id": "ceF6ajNZl2F48kGw",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.chunk_text }}",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "url",
+                "value": "={{ $json.url }}"
+              },
+              {
+                "name": "summary",
+                "value": "={{ $json.summary }}"
+              },
+              {
+                "name": "topics",
+                "value": "={{ $json.topics }}"
+              },
+              {
+                "name": "page_type",
+                "value": "={{ $json.page_type }}"
+              },
+              {
+                "name": "entities",
+                "value": "={{ $json.entities }}"
+              },
+              {
+                "name": "chunk_id",
+                "value": "={{ $json.chunk_id }}"
+              },
+              {
+                "name": "audience",
+                "value": "={{ $json.audience }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        2736,
+        400
+      ],
+      "id": "d38241a8-a7f4-4000-b9e1-bf0356e2e7ad",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        896,
+        192
+      ],
+      "id": "09295f44-f585-4825-bc16-882fb0825dcd",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "content": "## Source Ingestion\nFetches all URLs from the Sitemap XML to ensure full coverage.",
+        "height": 240,
+        "width": 688,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        192
+      ],
+      "typeVersion": 1,
+      "id": "cecb374e-79b1-41da-b464-afca7282575f",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Extraction & Cleaning\nRemoves HTML boilerplate (headers/footers) to reduce token usage.",
+        "height": 224,
+        "width": 480
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        816,
+        -80
+      ],
+      "typeVersion": 1,
+      "id": "cc814f71-e697-42f3-aa5c-b889273e6a35",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Intelligence Layer\nAnalyzes page context (Summary/Audience) first, then splits into semantic chunks.",
+        "height": 224,
+        "width": 944,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1552,
+        -80
+      ],
+      "typeVersion": 1,
+      "id": "033da184-2135-49a1-b9f2-ce1b3539fd66",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Long-Term Memory\nGenerates vectors (1536 dim) and upserts to Pinecone with rich metadata.",
+        "height": 464,
+        "width": 400,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2512,
+        80
+      ],
+      "typeVersion": 1,
+      "id": "8eb44390-caad-44e3-baa6-3972e2b9fd4a",
+      "name": "Sticky Note3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "26c55678-3453-4e3c-ba0c-38979aeaa461",
+              "leftValue": "={{ $json.text && $json.text.length > 100 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        0
+      ],
+      "id": "63b86c6c-ecc3-48c5-b81b-376f37943c84",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get Sitemap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Fetch Page HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Sitemap": {
+      "main": [
+        [
+          {
+            "node": "Parse Sitemap",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Sitemap": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Page HTML": {
+      "main": [
+        [
+          {
+            "node": "Extract Clean Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Clean Text": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk Text": {
+      "main": [
+        [
+          {
+            "node": "Create Chunk ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Parse LLM JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse LLM JSON": {
+      "main": [
+        [
+          {
+            "node": "Chunk Text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Chunk ID": {
+      "main": [
+        [
+          {
+            "node": "Pinecone Vector Store1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Pinecone Vector Store1",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store1": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "cGjwkqSVIQ9ZWQY10ba0z"
+  },
+  "versionId": "d247ab9b-7fbf-44d8-bd36-77052bb8c205",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b836f9b47f318c978dc94c9eb6aa052556e50bdba25c3fc2c992d04c0047db01"
+  },
+  "id": "yajPOed1HOjHy2QRH_kO2",
+  "tags": []
+}

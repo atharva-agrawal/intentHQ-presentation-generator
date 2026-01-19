@@ -1,0 +1,1001 @@
+{
+  "name": "Presentation Generator",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Sales Pitch Deck Generator",
+        "formDescription": "This form collects the prospect’s name and the sales agent’s email address, and then sends the sales pitch deck to the agent’s email.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Company Name",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Email",
+              "fieldType": "email",
+              "placeholder": "abc@example.com",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -272,
+        -128
+      ],
+      "id": "4672dadc-12f1-46fb-aff4-d1eb223a343e",
+      "name": "On form submission",
+      "webhookId": "7ed42c2a-36d0-4354-9e78-09c4c71400e9"
+    },
+    {
+      "parameters": {
+        "q": "={{ $json.research_query }}",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-serpapi.serpApi",
+      "typeVersion": 1,
+      "position": [
+        176,
+        -128
+      ],
+      "id": "ecb6f6ec-7ba5-4596-9154-deca20cc3da3",
+      "name": "Google search",
+      "credentials": {
+        "serpApi": {
+          "id": "NK1M5ez2e7DOr9C7",
+          "name": "SerpApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "google_news",
+        "q": "={{ $('Set User Input').item.json.research_query }}",
+        "additionalFields": {},
+        "requestOptions": {}
+      },
+      "type": "n8n-nodes-serpapi.serpApi",
+      "typeVersion": 1,
+      "position": [
+        624,
+        -64
+      ],
+      "id": "e86d9297-9d9f-4999-b914-964646844fc8",
+      "name": "Google_news search",
+      "credentials": {
+        "serpApi": {
+          "id": "NK1M5ez2e7DOr9C7",
+          "name": "SerpApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1072,
+        -128
+      ],
+      "id": "5f16a5e6-4e34-4f73-8422-780a0a23cc37",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1584,
+        -128
+      ],
+      "id": "a7a18c68-df35-446a-af1c-2dc8269a9ee0",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "pineconeIndex": {
+          "__rl": true,
+          "value": "intenthq",
+          "mode": "list",
+          "cachedResultName": "intenthq"
+        },
+        "prompt": "={{ $json.summary_for_search }}",
+        "options": {
+          "pineconeNamespace": "intenthq"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePinecone",
+      "typeVersion": 1.3,
+      "position": [
+        2640,
+        -192
+      ],
+      "id": "eaccd91a-a614-4f3b-a5a7-9666d2537624",
+      "name": "Pinecone Vector Store",
+      "credentials": {
+        "pineconeApi": {
+          "id": "ceF6ajNZl2F48kGw",
+          "name": "PineconeApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        -16
+      ],
+      "id": "b80afd11-8b8a-49be-aa1a-1e8694c2fab2",
+      "name": "Embeddings OpenAI",
+      "credentials": {
+        "openAiApi": {
+          "id": "u39UvQVv9x45ltwX",
+          "name": "OpenAI Paid"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "copy",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1_LLfNkZLimDfqKoXnZ6LEIsgCpD7Xc0fTiF4sxy9LBw"
+        },
+        "name": "={{ 'Pitch for ' + $json.company_name }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        3696,
+        -320
+      ],
+      "id": "11ce7fc6-be73-4fc7-900f-7bd122459a3c",
+      "name": "Copy Template",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "YCttmOJa9j9jmPTL",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        5040,
+        -320
+      ],
+      "id": "4f326e9f-6520-4a22-b21d-9a5c285cd51a",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5d9ec362-685a-4759-b0f3-cb4f467400b5",
+              "name": "company_name",
+              "value": "={{ $json['Company Name'] }}",
+              "type": "string"
+            },
+            {
+              "id": "544607b6-9497-439d-bb55-3baa8b7fbd4a",
+              "name": "agent_email",
+              "value": "={{ $json.Email }}",
+              "type": "string"
+            },
+            {
+              "id": "3568e171-b7ee-4361-b732-6dfe7d72402e",
+              "name": "research_query",
+              "value": "={{ $json['Company Name'] }} (strategy OR priorities OR roadmap) (2025 OR 2026) (earnings OR \"investor relations\" OR guidance)\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -48,
+        -128
+      ],
+      "id": "f59dd8ae-af17-401b-a4f1-cdb27770acf4",
+      "name": "Set User Input"
+    },
+    {
+      "parameters": {
+        "jsCode": "function getDomain(url) {\n  if (!url || typeof url !== 'string') return '';\n  return url.replace(/^https?:\\/\\//, '')\n    .replace(/^www\\./, '')\n    .split('/')[0]\n    .toLowerCase();\n}\n\nconst blockedDomains = new Set([\n  \"businessmodelanalyst.com\",\n  \"influencermarketinghub.com\",\n  \"medium.com\",\n  \"substack.com\",\n  \"pinterest.com\",\n  \"quora.com\"\n]);\n\nconst inputs = $input.all().map(i => i.json);\n\n// Collect all organic results across items\nconst allOrganic = inputs.flatMap(j => j.organic_results || []);\n\nconst cleaned = allOrganic\n  .map(r => {\n    const url = r.link || r.url || '';\n    return {\n      title: r.title || '',\n      snippet: r.snippet || '',\n      url,\n      source: r.source || getDomain(url),\n      date: r.date || null,\n      domain: getDomain(url)\n    };\n  })\n  .filter(r => r.title && r.url)\n  .filter(r => !blockedDomains.has(r.domain))\n  .slice(0, 8);\n\nreturn [{ json: { google_results: cleaned } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        -128
+      ],
+      "id": "2392255d-1c1e-437e-85d3-185dd3f424a8",
+      "name": "Clean Search Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "function getDomain(url) {\n  if (!url || typeof url !== 'string') return '';\n  return url.replace(/^https?:\\/\\//, '')\n    .replace(/^www\\./, '')\n    .split('/')[0]\n    .toLowerCase();\n}\n\n// Optional: block low-signal / syndication / SEO-heavy domains\nconst blockedDomains = new Set([\n  \"markets.financialcontent.com\",\n  \"ts2.tech\",\n  \"tokenist.com\",\n]);\n\nconst inputs = $input.all().map(i => i.json);\n\n// Collect all news results across items\nconst allNews = inputs.flatMap(j => j.news_results || []);\n\nconst cleaned = allNews\n  .map(r => {\n    const url = r.link || '';\n    return {\n      title: r.title || '',\n      snippet: r.snippet || '', // some news results don’t include snippet\n      url,\n      source: r.source?.name || getDomain(url),\n      date: r.iso_date || r.date || null,\n      domain: getDomain(url)\n    };\n  })\n  .filter(r => r.title && r.url)\n  .filter(r => !blockedDomains.has(r.domain))\n  .slice(0, 10);\n\nreturn [{ json: { news_results: cleaned } }];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        848,
+        -64
+      ],
+      "id": "c6570dd7-68be-4043-bc30-368d26d79deb",
+      "name": "Clean News Results"
+    },
+    {
+      "parameters": {
+        "jsCode": "const google = $input.first().json.google_results || [];\nconst news = $input.first().json.news_results || [];\nconst combined = [...google, ...news];\n\nfunction parseDateScore(dateStr) {\n  if (!dateStr) return 0;\n  const now = new Date();\n  const lower = dateStr.toLowerCase();\n  if (lower.includes('min')) return now.getTime() - parseInt(lower) * 60000;\n  if (lower.includes('hour')) return now.getTime() - parseInt(lower) * 3600000;\n  if (lower.includes('day')) return now.getTime() - parseInt(lower) * 86400000;\n  if (lower.includes('week')) return now.getTime() - parseInt(lower) * 604800000;\n  const parsed = Date.parse(dateStr);\n  return isNaN(parsed) ? 0 : parsed;\n}\n\n// 1. Sort by Date\ncombined.sort((a, b) => parseDateScore(b.date) - parseDateScore(a.date));\n\n// 2. Take Top 8 (Buffer Strategy)\nconst top8 = combined.slice(0, 8);\n\nreturn top8.map(item => ({\n  json: item\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        -128
+      ],
+      "id": "ae9a2dea-02cb-4536-afc9-326fde473a91",
+      "name": "Sort & Limit Results"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8"
+            }
+          ]
+        },
+        "options": {
+          "allowUnauthorizedCerts": true,
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1776,
+        -32
+      ],
+      "id": "f83c47fc-d8c8-4bc1-8744-30e4ccb66163",
+      "name": "Scrape Page",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const html = $input.first().json.data || '';\nconst itemData = $('Loop Over Items').item.json; // Access original metadata\n\n// Clean the HTML\nlet text = html\n  .replace(/<script[\\s\\S]*?<\\/script>/gi, '')\n  .replace(/<style[\\s\\S]*?<\\/style>/gi, '')\n  .replace(/<[^>]+>/g, ' ')\n  .replace(/\\s+/g, ' ')\n  .trim();\n\nreturn [{\n  json: {\n    // Pass metadata forward\n    title: itemData.title,\n    date: itemData.date,\n    source: itemData.source,\n    url: itemData.url,\n    \n    // Keep the snippet as a backup\n    snippet: itemData.snippet,\n    \n    // The clean text (limit to 10k chars)\n    content: text.slice(0, 10000)\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1936,
+        -80
+      ],
+      "id": "b1054a66-4628-486c-91b6-faa606ce7d96",
+      "name": "Clean HTML"
+    },
+    {
+      "parameters": {
+        "jsCode": "let items = $input.all(); \n\n// 1. Get Target Company Name\nconst rawName = $('Set User Input').first().json.company_name;\nconst cleanName = (rawName || \"\").trim().toLowerCase();\nconst firstWord = cleanName.split(' ')[0]; \n\n// 2. Filter: Reject items that don't mention the company OR have no content\nconst validItems = items.filter(i => {\n  const content = (i.json.content || \"\").toLowerCase();\n  const snippet = (i.json.snippet || \"\").toLowerCase();\n  const title = (i.json.title || \"\").toLowerCase();\n  \n\n  if (content.includes(\"access denied\") || content.includes(\"pardon our interruption\")) return false;\n\n  const hasGoodContent = content.length > 200;\n  const hasGoodSnippet = snippet.length > 50; // Snippet must be substantial\n  if (!hasGoodContent && !hasGoodSnippet) return false;\n\n  // --- RELEVANCE CHECK ---\n  const textToCheck = title + \" \" + content + \" \" + snippet;\n  \n  // Rule 1: Check strict full name\n  if (textToCheck.includes(cleanName)) return true;\n\n  // Rule 2: Check brand name (if unique enough)\n  if (firstWord.length > 2 && textToCheck.includes(firstWord)) return true;\n\n  return false;\n});\n\n// 3. Select Top 5 Valid Results\nconst finalSelection = validItems.slice(0, 5);\n\n// 4. Format for LLM\nconst fullContext = finalSelection.map(i => {\n  // Prefer full content, fallback to snippet\n  const textToUse = (i.json.content && i.json.content.length > 200) \n                    ? i.json.content \n                    : i.json.snippet;\n\n  return `\n  TITLE: ${i.json.title}\n  DATE: ${i.json.date || \"Unknown\"}\n  SOURCE: ${i.json.source}\n  CONTENT:\n  ${textToUse}\n  ----------------`;\n}).join('\\n\\n');\n\nreturn [{\n  json: {\n    // If we filtered everything out, provide a safe fallback so the LLM doesn't crash\n    research_context: fullContext || `No detailed public research found for ${rawName}. Please rely on general industry knowledge.`,\n    company_name: rawName\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1776,
+        -208
+      ],
+      "id": "29042c4d-620f-46c8-8f69-dca41d34dfb7",
+      "name": "Filter Relevance"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "chatgpt-4o-latest",
+          "mode": "list",
+          "cachedResultName": "CHATGPT-4O-LATEST"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "=### ROLE\nYou are a Principal Strategy Consultant for a top-tier firm (McKinsey/Bain). Your job is to analyze raw news data and extract the single most critical \"Strategic Priority\" for a prospect company.\n\n### INPUT DATA\nProspect Company: {{ $json.company_name }}\nRaw Research Context:\n\"\"\"\n{{ $json.research_context }}\n\"\"\"\n\n### INSTRUCTIONS\n1. Analyze the Raw Research Context to identify the top 3 strategic challenges the company faces in 2025/2026.\n2. Focus specifically on problems related to: Customer Retention, Data/AI, Inventory Efficiency, or Digital Transformation.\n3. Select the ONE most urgent challenge that implies a need for better data or technology.\n\n### OUTPUT FORMAT\nReturn valid JSON only. Do not add markdown blocks.\n{\n  \"summary_for_search\": \"A precise 1-sentence search query summarizing the pain point. (e.g. 'Retail inventory fragmentation solutions' or 'Churn reduction strategies for telecom')\",\n  \"detailed_analysis\": \"A 3-sentence executive summary of WHY this is a problem, citing specific details (dates/figures) from the research.\"\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        2224,
+        -192
+      ],
+      "id": "edc76489-94d3-4f11-b9b8-a4278178f895",
+      "name": "Analyze Content (LLM)",
+      "credentials": {
+        "openAiApi": {
+          "id": "u39UvQVv9x45ltwX",
+          "name": "OpenAI Paid"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get the raw text from the LLM\nconst rawText = $input.first().json.output[0].content[0].text;\n\n// 2. Clean it (Remove markdown code blocks if they exist)\nconst cleanJson = rawText.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n\n// 3. Parse it into a real object\ntry {\n  const parsed = JSON.parse(cleanJson);\n\n  return [{\n    json: {\n      summary_for_search: parsed.summary_for_search,\n      detailed_analysis: parsed.detailed_analysis,\n      company_name: $('Set User Input').first().json.company_name\n    }\n  }];\n} catch (e) {\n  throw new Error(\"LLM failed to output valid JSON. Raw text: \" + rawText);\n}"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2496,
+        -192
+      ],
+      "id": "e73968f0-de09-49c2-a07a-c477889091e6",
+      "name": "Format Analysis"
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get all retrieved chunks\nconst chunks = $input.all();\n\n// 2. Combine them into one text block\nconst knowledge = chunks.map(c => c.json.document.pageContent).join(\"\\n\\n---\\n\\n\");\n\n// 3. Retrieve the \"Pain Point\" from the earlier node\nconst analystData = $('Format Analysis').first().json;\n\nreturn [{\n  json: {\n    company_name: analystData.company_name,\n    pain_point: analystData.detailed_analysis,\n    internal_knowledge: knowledge\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        -192
+      ],
+      "id": "2e62a56a-0cd3-4925-99c2-9f848994c451",
+      "name": "Prepare Context"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "chatgpt-4o-latest",
+          "mode": "list",
+          "cachedResultName": "CHATGPT-4O-LATEST"
+        },
+        "responses": {
+          "values": [
+            {
+              "role": "system",
+              "content": "=### ROLE\nYou are a Senior Enterprise Sales Director.\n\n### INPUT DATA\n**Prospect:** {{ $json.company_name }}\n**Their Challenge:** {{ $json.pain_point }}\n\n**Our Solution (Internal Knowledge):**\n\"\"\"\n{{ $json.internal_knowledge }}\n\"\"\"\n\n### TASK\nWrite the content for a 4-slide pitch deck.\n- **Slide 1:** Title (Catchy, e.g. \"Intent HQ x Nike\").\n- **Slide 2:** The Challenge. Use specific numbers from 'Their Challenge' (e.g. the 6% gross profit decline).\n- **Slide 3:** The Solution. Select the ONE most relevant tool from our knowledge (e.g. 'Insights Explorer' or 'Edge AI') that solves that specific pain.\n- **Slide 4:** The Value. A punchy ROI statement.\n\n### OUTPUT\nReturn ONLY valid JSON:\n{\n  \"company_name\": \"String\",\n  \"challenge_text\": \"String\",\n  \"solution_text\": \"String\",\n  \"value_text\": \"String\"\n}"
+            }
+          ]
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        3120,
+        -320
+      ],
+      "id": "f21f60f5-227d-45dc-a970-65eb7b7f3a79",
+      "name": "Generate Slide Copy",
+      "credentials": {
+        "openAiApi": {
+          "id": "u39UvQVv9x45ltwX",
+          "name": "OpenAI Paid"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get raw text\nconst raw = $input.first().json.output[0].content[0].text;\n\n// 2. Strip Markdown\nconst clean = raw.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n\n// 3. Return object\nreturn [ { json: JSON.parse(clean) } ];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3472,
+        -320
+      ],
+      "id": "6f0d9c1d-30ab-477b-ab54-658c94163a2c",
+      "name": "Format Slide Data"
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $('Format Slide Data').first().json;\n\nconst requests = [\n  {\n    replaceAllText: {\n      replaceText: data.company_name,\n      containsText: { text: 'TOKEN_COMPANY' }\n    }\n  },\n  {\n    replaceAllText: {\n      replaceText: data.challenge_text,\n      containsText: { text: 'TOKEN_CHALLENGE' }\n    }\n  },\n  {\n    replaceAllText: {\n      replaceText: data.solution_text,\n      containsText: { text: 'TOKEN_SOLUTION' }\n    }\n  },\n  {\n    replaceAllText: {\n      replaceText: data.value_text,\n      containsText: { text: 'TOKEN_VALUE' }\n    }\n  }\n];\n\nreturn [{\n  json: {\n    body_for_google: { requests: requests }\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3920,
+        -320
+      ],
+      "id": "ae836db2-5494-40dc-b358-79ab6255c474",
+      "name": "Prepare Batch Update"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://slides.googleapis.com/v1/presentations/{{ $('Copy Template').item.json.id }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSlidesOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body_for_google }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        4144,
+        -320
+      ],
+      "id": "7812003c-f4ee-4eed-be4b-c475c4699b16",
+      "name": "Update Slides",
+      "credentials": {
+        "googleSlidesOAuth2Api": {
+          "id": "VZ0yrFtDNLpspdnY",
+          "name": "Google Slides account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "5a59b2dd-8953-402b-bd58-a1a784a56ce6",
+              "leftValue": "={{ $json.error }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4368,
+        -320
+      ],
+      "id": "eb0102db-a75f-466b-b799-2ae00d1b08e0",
+      "name": "Check Success"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.presentationId }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        4592,
+        -416
+      ],
+      "id": "4b35da50-58e5-414f-99af-32a89b19062c",
+      "name": "Export PDF",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "YCttmOJa9j9jmPTL",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Set User Input').first().json.agent_email }}",
+        "subject": "=Your Pitch Deck for {{ $('Format Slide Data').first().json.company_name }}",
+        "emailType": "text",
+        "message": "=Hi there, please find attached the generated sales pitch deck for {{ $('Format Slide Data').first().json.company_name }}.  \n\nThis deck includes: \n- Strategic analysis based on the latest market data. \n- Identified challenges and our proposed solutions. \n- A summary of value and ROI for the prospect.  \n\nGood luck with your pitch!  \n\nBest regards, \nThe Sales Enablement Bot",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4816,
+        -416
+      ],
+      "id": "ea8f2928-e3ee-44aa-89d0-4ccc801e6b50",
+      "name": "Email Pitch Deck",
+      "webhookId": "fec3ec00-61cc-48a5-852e-a71ad4e2fbe0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KlQ77IxI9qXLElhu",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Set User Input').first().json.agent_email }}",
+        "subject": "=Update on your Pitch Deck Request",
+        "emailType": "text",
+        "message": "=Hi, we ran into a technical issue generating your slides for {{ $('Format Slide Data').first().json.company_name }}. Our team has been notified. Please try again in 5 minutes.",
+        "options": {
+          "attachmentsUi": {
+            "attachmentsBinary": [
+              {}
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4816,
+        -224
+      ],
+      "id": "d0ef2b72-f9aa-4122-915d-09b167717d6d",
+      "name": "Email Apology",
+      "webhookId": "fec3ec00-61cc-48a5-852e-a71ad4e2fbe0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KlQ77IxI9qXLElhu",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Analysis & RAG\nUse LLM to identify pain points and retrieve internal solutions from Pinecone.",
+        "height": 400,
+        "width": 848,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        2192,
+        -304
+      ],
+      "typeVersion": 1,
+      "id": "8276c28f-eba2-4da8-87fe-fce8fb001d73",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "## Scraping Loop\nFetch top results, clean HTML, and filter strictly for relevance.",
+        "height": 400,
+        "width": 528,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1568,
+        -304
+      ],
+      "typeVersion": 1,
+      "id": "6d6e555b-77eb-48f8-89ca-7be1f6b4f4ca",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "## Generation & Delivery\nWrite slide copy, update Google Slides template, and email PDF.",
+        "height": 368,
+        "width": 2160,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        3104,
+        -432
+      ],
+      "typeVersion": 1,
+      "id": "9b16fe6e-d92f-408b-9ab6-dbecc56ae1a2",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "content": "## Input & Research\nGather user request and parallel search Google + News.",
+        "height": 304,
+        "width": 1408
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -368,
+        -208
+      ],
+      "typeVersion": 1,
+      "id": "41cd1658-171a-419e-b37f-6944ee77d5c2",
+      "name": "Sticky Note3"
+    }
+  ],
+  "pinData": {
+    "On form submission": [
+      {
+        "json": {
+          "Company Name": "Monzo",
+          "Email": "agrawal.atharva1999@gmail.com",
+          "submittedAt": "2026-01-19T13:21:09.060+00:00",
+          "formMode": "test"
+        }
+      }
+    ]
+  },
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Set User Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google search": {
+      "main": [
+        [
+          {
+            "node": "Clean Search Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google_news search": {
+      "main": [
+        [
+          {
+            "node": "Clean News Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Sort & Limit Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Filter Relevance",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scrape Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pinecone Vector Store": {
+      "main": [
+        [
+          {
+            "node": "Prepare Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Copy Template": {
+      "main": [
+        [
+          {
+            "node": "Prepare Batch Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set User Input": {
+      "main": [
+        [
+          {
+            "node": "Google search",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean Search Results": {
+      "main": [
+        [
+          {
+            "node": "Google_news search",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean News Results": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Sort & Limit Results": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scrape Page": {
+      "main": [
+        [
+          {
+            "node": "Clean HTML",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clean HTML": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Relevance": {
+      "main": [
+        [
+          {
+            "node": "Analyze Content (LLM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Content (LLM)": {
+      "main": [
+        [
+          {
+            "node": "Format Analysis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Analysis": {
+      "main": [
+        [
+          {
+            "node": "Pinecone Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Context": {
+      "main": [
+        [
+          {
+            "node": "Generate Slide Copy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Slide Copy": {
+      "main": [
+        [
+          {
+            "node": "Format Slide Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Slide Data": {
+      "main": [
+        [
+          {
+            "node": "Copy Template",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Batch Update": {
+      "main": [
+        [
+          {
+            "node": "Update Slides",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Slides": {
+      "main": [
+        [
+          {
+            "node": "Check Success",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Success": {
+      "main": [
+        [
+          {
+            "node": "Export PDF",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Email Apology",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Export PDF": {
+      "main": [
+        [
+          {
+            "node": "Email Pitch Deck",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Pitch Deck": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Apology": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "cGjwkqSVIQ9ZWQY10ba0z"
+  },
+  "versionId": "09ff94b4-545e-41db-8942-6be366bd371e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b836f9b47f318c978dc94c9eb6aa052556e50bdba25c3fc2c992d04c0047db01"
+  },
+  "id": "Qm5Na-Hg0UOCNBv-9XwFl",
+  "tags": []
+}

@@ -1,0 +1,88 @@
+{
+  "name": "Global Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "47cc7f18-0d1f-42e9-b75e-ef6b517e3899",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "sendTo": "agrawal.atharva1999@gmail.com",
+        "subject": "=Workflow Failure: {{ $json.workflow.name }}",
+        "emailType": "text",
+        "message": "=The workflow failed!  \n\nworkflow Name: {{ $json.workflow.name }} Failed Node: {{ $json.execution.lastNodeExecuted }} \nError Message: {{ $json.execution.error.message }}  \nLink to execution: {{ $json.execution.url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        0
+      ],
+      "id": "a4b17ed4-096c-4778-8909-57f19927c644",
+      "name": "Send Error Email",
+      "webhookId": "69770f7c-6209-460b-8ef5-3255c3658db6",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "KlQ77IxI9qXLElhu",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "7abe43ba-2dca-437c-9c8f-c88a0d528707",
+      "name": "No Operation, do nothing"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send Error Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Error Email": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": false
+  },
+  "versionId": "50a03e04-6091-4a79-a90d-02262a22ec21",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "b836f9b47f318c978dc94c9eb6aa052556e50bdba25c3fc2c992d04c0047db01"
+  },
+  "id": "cGjwkqSVIQ9ZWQY10ba0z",
+  "tags": []
+}
